@@ -1,0 +1,9 @@
+post_install() {
+    cat <<'MSG'
+==> Configure it (root-only file), then start the daily timer:
+      sudo install -Dm600 /usr/share/doc/gravatar-sync/env.example /etc/gravatar-sync/.env
+      sudoedit /etc/gravatar-sync/.env          # at least GRAVATAR_SYNC_USER
+      sudo systemctl enable --now gravatar-sync.timer
+    Run it once now and read the result:  sudo systemctl start gravatar-sync.service; journalctl -u gravatar-sync
+MSG
+}

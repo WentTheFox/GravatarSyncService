@@ -1,0 +1,40 @@
+name: Release Please
+
+# release-please keeps a "release PR" up to date on main from Conventional Commits: merging it updates CHANGELOG.md, bumps pkgver in
+# packaging/arch/PKGBUILD (the line marked x-release-please-version), tags vX.Y.Z and creates the GitHub release.
+# Nothing is built here: WentTheFox/pacman-repo checks the tags hourly and publishes the package to https://pacman.went.tf.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
+        id: rp
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
+      # Start the package build in WentTheFox/pacman-repo right away instead of waiting for its hourly check.
+      # PACMAN_REPO_TOKEN: a fine-grained token limited to that repository with "Actions: read and write".
+      - name: Publish the package now
+        if: steps.rp.outputs.release_created == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.PACMAN_REPO_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice::PACMAN_REPO_TOKEN is not set: pacman.went.tf picks the release up within the hour"
+          else
+            gh workflow run build.yml -R WentTheFox/pacman-repo
+          fi

@@ -1,0 +1,29 @@
+# Maintainer: WentTheFox <mail@went.tf>
+# The signed package repository (WentTheFox/pacman-repo, https://pacman.went.tf) builds this file from the newest
+# vX.Y.Z tag and sets pkgver/pkgrel itself; release-please keeps pkgver here current (the marker on the pkgver line).
+pkgname=gravatar-sync
+pkgver=0.1.0 # x-release-please-version
+pkgrel=1
+pkgdesc='Systemd timer that syncs a local account picture (AccountsService) from its Gravatar'
+arch=(any)
+url='https://github.com/WentTheFox/GravatarSyncService'
+license=(Unlicense)
+depends=(python systemd accountsservice)
+makedepends=(git)
+install=gravatar-sync.install
+source=("$pkgname::git+$url.git#tag=v$pkgver")
+sha256sums=('SKIP')
+
+package() {
+    cd "$pkgname"
+    install -Dm755 gravatar_sync.py "$pkgdir/usr/bin/gravatar-sync"
+    # the units point at /usr/local/bin (install.sh); a package installs to /usr/bin
+    install -Dm644 -t "$pkgdir/usr/lib/systemd/system" systemd/gravatar-sync.service systemd/gravatar-sync.timer
+    sed -i 's|/usr/local/bin/gravatar-sync|/usr/bin/gravatar-sync|' "$pkgdir/usr/lib/systemd/system/gravatar-sync.service"
+    if ! grep -q '^ExecStart=/usr/bin/gravatar-sync$' "$pkgdir/usr/lib/systemd/system/gravatar-sync.service"; then
+        echo 'the ExecStart path patch no longer matches: update the PKGBUILD' >&2; return 1
+    fi
+    install -Dm644 .env.example "$pkgdir/usr/share/doc/$pkgname/env.example"
+    install -Dm644 README.md -t "$pkgdir/usr/share/doc/$pkgname"
+    install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname"
+}
